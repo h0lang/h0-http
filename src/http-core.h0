@@ -1,0 +1,45 @@
+# h0-http core: HTTP/1.1 parser, REST JSON API (/api/health, /api/metrics, /api/kv/*),
+# static file server with MIME types & path traversal defense, and response builder.
+# srv (128 B):
+#   0: root_ptr, 8: root_len, 16: event_ctx, 24: start_ms, 32: req_count,
+#   40: kv_head, 48: kv_count, 56: peers_base
+# peer (64 B):
+#   0: in_base, 8: in_cap, 16: in_used, 24: out_base, 32: out_cap, 40: out_used, 48: out_sent, 56: ts_flags
+
+2-hq_eq'ab ?DZaZb.0 :pb	ab
+2-hq_starts'ab ?<ZaZb.0 :pb	Va0Zbb
+2-hq_ends'ab ?<ZaZb.0 :pb	\va-ZaZbb
+
+# Dynamic buffer growth for peer in/out (triple at offset b of peer a).
+3-hq_buf"a d\B8a+b8 e\B8ab ?Lcd.e ?>c16777216.0 f\i<d4096	4096d W<fc fSf1 g:m0	f ?!g.0 h\B8a+b16 ?h( i\!eh j\!gf Y:b2	ij ) ?d Y:m1	ed \Q8abg \Q8a+b8f g
+
+2-hq_append'a"b c\B8b40 d+cZa e:hq_buf	b24d ?!e.1 f\!+ecZa Y:b2	af \Q8b40d 0
+
+# Send full HTTP/1.1 response: status line a, content-type b, body c -> peer d.
+4-hq_respond'abc"d e:hq_append	\b"HTTP/1.1 "d ?e.1 e:hq_append	ad ?e.1 e:hq_append	\b"\r\nContent-Type: "d ?e.1 e:hq_append	bd ?e.1 e:hq_append	\b"\r\nContent-Length: "d ?e.1 fM24 g:fn	fZc e:hq_append	Vf0gd ?e.1 e:hq_append	\b"\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nServer: h0-http/0.1.0\r\nConnection: close\r\n\r\n"d ?e.1 :hq_append	cd
+
+# In-memory KV node (32 B + klen + vlen): 0:next, 8:alloc_sz, 16:klen, 24:vlen, 32:key, 32+klen:val
+2-hq_kv_find'a c\!b128 d\B8c40 Wd( e\!d32 f\B8e16 ?EfZa( g\!+d32f ?:pb	ga.d ) d\B8e0 ) 0
+
+3-hq_kv_set'ab d\!c128 e\B8d40 f0 We( g\!e32 h\B8g16 ?EhZa( i\!+e32h ?:pb	ia' ) fe e\B8g0 ) ?!e( ?G\B8d48	4096.2 ) g++32ZaZb h:m0	g ?!h.1 i\!hg \Q8i8g \Q8i16Za \Q8i24Zb j\!+h32Za Y:b2	aj k\!+h+32ZaZb Y:b2	bk ?e( l\!e32 \Q8i0\B8l0 ?f( m\!f32 \Q8m0h ) ?!f \Q8d40h Y:m1	e\B8l8 .0 ) \Q8i0\B8d40 \Q8d40h \Q8d48+\B8d48	1 0
+
+2-hq_kv_del'a c\!b128 d\B8c40 e0 Wd( f\!d32 g\B8f16 ?EgZa( h\!+d32g ?:pb	ha( i\B8f0 ?e( j\!e32 \Q8j0i ) ?!e \Q8c40i \Q8c48-\B8c48	1 Y:m1	d\B8f8 .1 ) ) ed d\B8f0 ) 0
+
+# Strict path traversal check: rejects empty, "..", "\", NUL, or percent-encoded dot/slash.
+1-hq_path_safe'a ?!Za.0 ?DBa0	47.0 @Za( cBab ?!c.0 ?Ec92.0 ?AAEc46<+b1ZaEBa+b1	46.0 ?AEc37<+b2Za( d|Ba+b1	32 e|Ba+b2	32 ?OOAEd50Ee101AEd50Ee102AEd53Ee99.0 ) ) 1
+
+# MIME type lookup by file extension.
+1-hq_mime'a ?:hq_ends	a\b".html".1 ?:hq_ends	a\b".htm".1 ?:hq_ends	a\b".css".2 ?:hq_ends	a\b".js".3 ?:hq_ends	a\b".json".4 ?:hq_ends	a\b".svg".5 ?:hq_ends	a\b".png".6 ?:hq_ends	a\b".wasm".7 ?:hq_ends	a\b".txt".8 ?:hq_ends	a\b".h0".8 0
+
+3-hq_serve_file'a"b d\!c128 e\B8d0 f\B8d8 ?!f.:hq_respond	\b"404 Not Found"\b"application/json"\b"{\"error\":\"not found\"}"b ?!:hq_path_safe	a.:hq_respond	\b"400 Bad Request"\b"application/json"\b"{\"error\":\"invalid path\"}"b gM1024 h0 ?G++fZa16	1024.:hq_respond	\b"414 URI Too Long"\b"application/json"\b"{\"error\":\"uri too long\"}"b i\!ef Y:b2	ig hf ?EZa1( Kgf	1 Y:b2	\b"/index.html"k +h11 ) ?DZa1( Kgf	1 Y:b2	ak +hZa ) j:결	Vg0h	0 ?Ej수.:hq_respond	\b"404 Not Found"\b"application/json"\b"{\"error\":\"not found\"}"b k:옮	j0	2 ?OEk수>k4194304( Y:디	j .:hq_respond	\b"413 Payload Too Large"\b"application/json"\b"{\"error\":\"file too large\"}"b ) Y:옮	j0	0 l:m0	+k1 ?!l( Y:디	j .:hq_respond	\b"500 Internal Server Error"\b"application/json"\b"{\"error\":\"oom\"}"b ) m\!lk n:f0	jm Y:디	j ?Dnk( Y:m1	l+k1 .:hq_respond	\b"500 Internal Server Error"\b"application/json"\b"{\"error\":\"read error\"}"b ) o:hq_mime	Vg0h p0 ?Eo1 p:hq_respond	\b"200 OK"\b"text/html; charset=utf-8"mb ?Eo2 p:hq_respond	\b"200 OK"\b"text/css; charset=utf-8"mb ?Eo3 p:hq_respond	\b"200 OK"\b"application/javascript; charset=utf-8"mb ?Eo4 p:hq_respond	\b"200 OK"\b"application/json"mb ?Eo5 p:hq_respond	\b"200 OK"\b"image/svg+xml"mb ?Eo6 p:hq_respond	\b"200 OK"\b"image/png"mb ?Eo7 p:hq_respond	\b"200 OK"\b"application/wasm"mb ?Eo8 p:hq_respond	\b"200 OK"\b"text/plain; charset=utf-8"mb ?!o p:hq_respond	\b"200 OK"\b"application/octet-stream"mb Y:m1	l+k1 p
+
+# Find "\r\n\r\n" in buffer a; returns offset of body start or 0 if incomplete.
+1-hq_find_hdr'a b0 W<+b3Za( ?E\B4ab	168626701.+b4 +b1 ) 0
+
+# Parse Content-Length header in header slice a (returns 0 if absent).
+1-hq_content_len'a b0 W<bZa( ?A<+b16Za:hq_ci_starts	\vab\b"content-length:"( +b15 WA<bZaEBab32 +b1 c0 W<bZa( dBab ?G-d48	10.c c+*c10-d48 +b1 ) .c ) WA<bZaDBab10 +b1 +b1 ) 0
+
+2-hq_ci_starts'ab ?<ZaZb.0 @Zb( dBac eBbc ?D|d32e.0 ) 1
+
+# Handle one complete HTTP/1.1 request in a (hdr_end=b, body_end=c), write response to peer d, srv=e.
+5-hq_handle'a"d f\!e128 \Q8f32+\B8f32	1 g0 W<gb( ?EBag32' +g1 ) ?Gg-b1.:hq_respond	\b"400 Bad Request"\b"application/json"\b"{\"error\":\"bad request\"}"d h+g1 W<hb( ?OEBah32EBah13' +h1 ) iVa0g jVa+g1h kVabc ?:hq_eq	j\b"/api/health".:hq_respond	\b"200 OK"\b"application/json"\b"{\"status\":\"ok\",\"engine\":\"h0-http\",\"version\":\"0.1.0\"}"d ?:hq_eq	j\b"/api/metrics"( lM256 m0 Y:b2	\b"{\"requests\":"l +m12 n0 Klm	1 n:fn	p\B8f32 +mn Klm	1 Y:b2	\b",\"kv_keys\":"p +m11 n0 Klm	1 n:fn	p\B8f48 +mn Klm	1 Y:b2	\b",\"uptime_ms\":"p +m13 q:hq_now	\B8f16 r\i>q\B8f24-q\B8f24	0 n0 Klm	1 n:fn	pr +mn Klm	1 Y:b2	\b"}"p +m1 .:hq_respond	\b"200 OK"\b"application/json"Vl0md ) ?:hq_starts	j\b"/api/kv/"( l\vj8 ?!Zl.:hq_respond	\b"400 Bad Request"\b"application/json"\b"{\"error\":\"empty key\"}"d ?:hq_eq	i\b"GET"( m:hq_kv_find	le ?!m.:hq_respond	\b"404 Not Found"\b"application/json"\b"{\"error\":\"key not found\"}"d n\!m32 o\!+m+32\B8n16\B8n24 .:hq_respond	\b"200 OK"\b"application/octet-stream"od ) ?O:hq_eq	i\b"PUT":hq_eq	i\b"POST"( m:hq_kv_set	lke ?Em2.:hq_respond	\b"507 Insufficient Storage"\b"application/json"\b"{\"error\":\"kv full\"}"d ?m.:hq_respond	\b"500 Internal Server Error"\b"application/json"\b"{\"error\":\"oom\"}"d nM128 o0 Y:b2	\b"{\"ok\":true,\"bytes\":"n +o19 p0 Kno	1 p:fn	rZk +op Kno	1 Y:b2	\b"}"r +o1 .:hq_respond	\b"200 OK"\b"application/json"Vn0od ) ?:hq_eq	i\b"DELETE"( m:hq_kv_del	le ?!m.:hq_respond	\b"404 Not Found"\b"application/json"\b"{\"error\":\"key not found\"}"d .:hq_respond	\b"200 OK"\b"application/json"\b"{\"deleted\":true}"d ) .:hq_respond	\b"405 Method Not Allowed"\b"application/json"\b"{\"error\":\"method not allowed\"}"d ) ?:hq_eq	i\b"GET".:hq_serve_file	jde :hq_respond	\b"405 Method Not Allowed"\b"application/json"\b"{\"error\":\"method not allowed\"}"d

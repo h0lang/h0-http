@@ -1,0 +1,24 @@
+>+12345gklq
+# h0-http: Standalone Zero-Dependency HTTP/1.1 Static File + REST JSON API Server.
+# Pass --with src/http-core.h0.
+# Usage: h0-http [PORT] [--root DIR]
+
+0 a0 bM256 cM256 d0 e1 f1 W<f16( g:a4	fb ?OEg-수	1Eg수' ?O:hq_eq	Vb0g\b"--root":hq_eq	Vb0g\b"-r"( +f1 g:a4	fc ?O!gOGg-수	1	0.1 dg +f1 ` ) ?Ee1( hM1 i재Vb0gh ?O>i65535Bh0.1 ai e0 +f1 ` ) .1 ) g:잭	a0 ?Eg수.1 h:n3	g1 ?h( Y:찍	g .1 ) h:젠	g ?O!h>h65535( Y:찍	g .1 ) i:m0	128 j:m0	16384 ?O!i!j( Y:찍	g .1 ) k\!i128 \Q8k56j ?d( l:m0	d ?!l( Y:찍	g .1 ) m\!ld Y:b2	Vc0dm \Q8k0l \Q8k8d ) Y:ou	h Y:wr	\b"\n" Y:fl :hq_run	ig
+
+2-hq_run c:m0	56 ?!c.1 d\!c56 e0 Kd40	4 e:tcp_event_open	f ?e( Y:m1	c56 .1 ) e:t_epoch_open	g ?e( Y:tcp_event_close	f Y:m1	c56 .1 ) f\!a128 \Q8f16c g:hq_now	c ?Eg수 g0 \Q8f24g e:hq_loop	ab Y:tcp_event_close	Vd0	40 Y:t_epoch_close	\vd40 Y:m1	c56 e
+
+2-hq_loop cM4112 d\!a128 e\B8d56 @257( \Q8cSf4	수 ) \Q8c0b \Q2c8	1 f1 W1( g\B8d16 h\i>f1	1000	수 i0 KcSf4	1 i:tcp_event_poll	jhg ?Ei18446744073709551613 ` ?Ei수.1 j0 ?>f1( j:hq_now	g ?Ej수.1 ) ?&\B2c10	1( ?!j( j:hq_now	g ?Ej수.1 ) f:hq_accept	cbfej ) k1 W<kf( lSk4 m\B8cl n\B2c+l10 ?Dm수( o\!+eS-k1	6	64 ?n( p:hq_peer	monag ?Ep수( Y:hq_close	om \Q8cl	수 \Q2c+l8	0 ) ?Dp수( \Q2c+l8p ?j \Q8o56|Sj2&\B8o56	3 ) ) ?!n( pT\B8o56	2 ?AAp>jp>-jp60000( Y:hq_close	om \Q8cl	수 \Q2c+l8	0 ) ) ) +k1 ) WA>f1E\B8cS-f1	4	수 -f1 ) 0
+
+5-hq_accept"a W1( f1 g16 WA<f257D\B8ag수( +f1 +g16 ) ?>f256.c h:n6	b ?Gh18446744073709551613.c ?:tcp_nodelay	h( Y:찍	h .c ) \Q8agh \Q2a+g8	1 \Q2a+g10	0 i\!+dS-f1	6	64 \Q8i56Se2 ?Gfc c+f1 ) c
+
+2-hq_close"a c\B8a8 ?c Y:m1	\B8a0c c\B8a32 ?c Y:m1	\B8a24c Y:찍	b @8( \Q8aSd3	0 ) 0
+
+5-hq_peer"b ?&c24.수 f\B8b56 ?AA!&f1!&f2&c5( g:hq_read	abe ?g.수 ) f\B8b56 ?A!&f1\B8b16( g:hq_process	bd ?g.수 ) g:hq_flush	abe ?g.수 f\B8b56 h\B8b40 i\B8b48 ?AA&f1Ehi!&f2.수 |!&f1SO>hi!!&f2	1
+
+3-hq_read"b d\B8b16 ?Gd262144( \Q8b56|\B8b56	1 .:hq_respond	\b"413 Payload Too Large"\b"application/json"\b"{\"error\":\"request too large\"}"b ) e\B8b8 f\B8b0 ?O!eEde( f:hq_buf	b0+d4096 ?!f.1 e\B8b8 ) g\!+fd-ed h:tcp_event_recv	agc ?Eh수.1 ?Gh18446744073709551613.0 ?!h( \Q8b56|\B8b56	1 .0 ) ?>h-ed.1 \Q8b16+dh 0
+
+2-hq_process"a c\B8a16 d\!\B8a0c e:hq_find_hdr	d ?!e.0 f:hq_content_len	Vd0e ?>f262144( \Q8a56|\B8a56	1 .:hq_respond	\b"413 Payload Too Large"\b"application/json"\b"{\"error\":\"body too large\"}"a ) g+ef ?<cg.0 h:hq_handle	degab \Q8a56|\B8a56	1 \Q8a16	0 h
+
+3-hq_flush"b d\B8b40 e\B8b48 W<ed( f\!+\B8b24e-de g:tcp_event_send	afc ?OEg18446744073709551614Eg18446744073709551613( \Q8b48e .0 ) ?O!g>g-de.1 +eg ) \Q8b40	0 \Q8b48	0 0
+
+1-hq_now b\!+a40	16 :t_epoch_read	b
