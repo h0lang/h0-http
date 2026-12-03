@@ -1,4 +1,5 @@
-"""Inject two startup failures into the optional replay using real owned children."""
+"""Bounded startup-failure checks using real owned native children."""
+import argparse
 import http.server
 import json
 from pathlib import Path
@@ -7,44 +8,56 @@ import subprocess
 import sys
 import threading
 
-if len(sys.argv) != 4:
-    raise SystemExit('Usage: python -B test_startup_cleanup.py H0_HTTP_EXE INSO_EXE SHORT_OUTPUT_PARENT')
-arguments = sys.argv[1:]
-source = Path(__file__).with_name('run-trial.py')
+parser = argparse.ArgumentParser()
+parser.add_argument('native')
+parser.add_argument('cli')
+parser.add_argument('output_parent')
+parser.add_argument('--source', type=Path, default=Path(__file__).with_name('run-trial.py'))
+parser.add_argument('--case', type=int, choices=(1, 2))
+args = parser.parse_args()
 results = []
-for failing_start in (1, 2):
+for failing_start in ([args.case] if args.case else (1, 2)):
     owned = []
     servers = []
+    errors = []
+    done = threading.Event()
     original_popen = subprocess.Popen
     original_start = threading.Thread.start
     original_server_init = http.server.ThreadingHTTPServer.__init__
     starts = [0]
-    def capture_popen(*args, **kwargs):
-        child = original_popen(*args, **kwargs)
+    def capture_popen(*a, **kw):
+        child = original_popen(*a, **kw)
         owned.append(child)
         return child
-    def fail_start(self, *args, **kwargs):
+    def fail_start(self, *a, **kw):
         starts[0] += 1
         if starts[0] == failing_start:
             raise RuntimeError('injected owned startup failure')
-        return original_start(self, *args, **kwargs)
-    def capture_server(self, *args, **kwargs):
-        original_server_init(self, *args, **kwargs)
+        return original_start(self, *a, **kw)
+    def capture_server(self, *a, **kw):
+        original_server_init(self, *a, **kw)
         servers.append(self)
-    caught = False
-    try:
-        subprocess.Popen = capture_popen
-        threading.Thread.start = fail_start
-        http.server.ThreadingHTTPServer.__init__ = capture_server
-        sys.argv = [str(source), *arguments]
+    def run_case():
         try:
-            runpy.run_path(str(source), run_name='__main__')
-        except RuntimeError as error:
-            if str(error) != 'injected owned startup failure':
-                raise
-            caught = True
-        if not caught or len(owned) != 1:
-            raise RuntimeError('Expected injected startup failure with exactly one owned child')
+            subprocess.Popen = capture_popen
+            threading.Thread.start = fail_start
+            http.server.ThreadingHTTPServer.__init__ = capture_server
+            sys.argv = [str(args.source), args.native, args.cli, args.output_parent]
+            runpy.run_path(str(args.source), run_name='__main__')
+        except BaseException as error:
+            errors.append(error)
+        finally:
+            done.set()
+    worker = threading.Thread(target=run_case, daemon=True)
+    try:
+        # Bypass the injected start method for the supervising worker itself.
+        original_start(worker)
+        if not done.wait(timeout=8):
+            raise RuntimeError('Startup cleanup exceeded the eight-second deadline')
+        if len(errors) != 1 or type(errors[0]) is not RuntimeError or str(errors[0]) != 'injected owned startup failure':
+            raise RuntimeError('Expected injected startup failure, got: ' + repr(errors))
+        if len(owned) != 1:
+            raise RuntimeError('Expected exactly one real owned native child')
         child = owned[0]
         if child.poll() is None:
             raise RuntimeError('Owned child was not reaped by replay cleanup')
@@ -59,7 +72,8 @@ for failing_start in (1, 2):
         subprocess.Popen = original_popen
         threading.Thread.start = original_start
         http.server.ThreadingHTTPServer.__init__ = original_server_init
-        # A failing regression must still clean up only its own captured child.
+        # The supervisor retains the actual Popen objects, never kills by PID.
+        # Even a stuck daemon worker cannot prevent this bounded owned cleanup.
         for child in owned:
             if child.poll() is None:
                 child.kill()
@@ -69,4 +83,6 @@ for failing_start in (1, 2):
                     stream.close()
         for server in servers:
             server.server_close()
+        print(json.dumps({'case': failing_start, 'supervisor_cleanup': [
+            {'pid': child.pid, 'reaped': child.poll() is not None} for child in owned]}), flush=True)
 print(json.dumps({'passed': True, 'startup_failures_checked': results}, indent=2))
