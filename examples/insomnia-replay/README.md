@@ -46,4 +46,4 @@ To check owned-process cleanup when either startup thread fails, run:
 python -B .\test_startup_cleanup.py D:\tools\h0-http-windows-x64.exe D:\tools\inso.exe D:\tmp
 ```
 
-This fault injection launches real owned server processes, forces each startup thread to fail in turn, and checks that the child is reaped, both child pipes are closed and any relay socket is closed. Each injected case has an eight-second deadline; the supervising thread retains the actual owned child process objects and reaps them even if the replay cleanup blocks. It does not run the client collections.
+This fault injection launches real owned server processes, forces each startup thread to fail in turn, and checks that the child is reaped, both child pipes are closed and any relay socket is closed. The supervisor creates and retains each real native process before releasing it to the replay worker. After launch, each injected case has an eight-second deadline; the supervisor reaps its owned process even if replay cleanup blocks. Late worker launch requests are cancelled without creating a child. It does not run the client collections.

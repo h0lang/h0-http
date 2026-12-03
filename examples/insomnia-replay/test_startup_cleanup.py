@@ -4,6 +4,7 @@ import http.server
 import json
 from pathlib import Path
 import runpy
+import queue
 import subprocess
 import sys
 import threading
@@ -21,14 +22,26 @@ for failing_start in ([args.case] if args.case else (1, 2)):
     servers = []
     errors = []
     done = threading.Event()
+    cancelled = threading.Event()
+    launch_requests = queue.Queue()
     original_popen = subprocess.Popen
     original_start = threading.Thread.start
     original_server_init = http.server.ThreadingHTTPServer.__init__
     starts = [0]
     def capture_popen(*a, **kw):
-        child = original_popen(*a, **kw)
-        owned.append(child)
-        return child
+        # Only the supervisor creates/registers native children. A late worker
+        # request after cancellation can never create an unowned process.
+        if cancelled.is_set():
+            raise RuntimeError('Startup check cancelled before launch')
+        response = {}
+        available = threading.Event()
+        launch_requests.put((a, kw, response, available))
+        while not available.wait(timeout=0.05):
+            if cancelled.is_set():
+                raise RuntimeError('Startup check cancelled before launch')
+        if 'error' in response:
+            raise response['error']
+        return response['child']
     def fail_start(self, *a, **kw):
         starts[0] += 1
         if starts[0] == failing_start:
@@ -52,6 +65,18 @@ for failing_start in ([args.case] if args.case else (1, 2)):
     try:
         # Bypass the injected start method for the supervising worker itself.
         original_start(worker)
+        try:
+            launch_args, launch_kwargs, response, available = launch_requests.get(timeout=8)
+        except queue.Empty:
+            raise RuntimeError('Replay did not request native launch within eight seconds')
+        try:
+            child = original_popen(*launch_args, **launch_kwargs)
+            owned.append(child)
+            response['child'] = child
+        except BaseException as error:
+            response['error'] = error
+        finally:
+            available.set()
         if not done.wait(timeout=8):
             raise RuntimeError('Startup cleanup exceeded the eight-second deadline')
         if len(errors) != 1 or type(errors[0]) is not RuntimeError or str(errors[0]) != 'injected owned startup failure':
@@ -69,7 +94,11 @@ for failing_start in ([args.case] if args.case else (1, 2)):
                         'owned_child_reaped': True, 'stdout_closed': True,
                         'stderr_closed': True, 'relay_sockets_closed': True})
     finally:
-        subprocess.Popen = original_popen
+        cancelled.set()
+        # On timeout the daemon may still reach the launch call. Keep the
+        # cancelled broker installed until this test process exits.
+        if done.is_set():
+            subprocess.Popen = original_popen
         threading.Thread.start = original_start
         http.server.ThreadingHTTPServer.__init__ = original_server_init
         # The supervisor retains the actual Popen objects, never kills by PID.
