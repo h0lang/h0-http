@@ -39,3 +39,11 @@ Tested on Windows x64 with Inso 13.5.0. The repository's regular build CI does n
 Prepared with AI assistance. This example follows the repository's Apache-2.0 license. Insomnia and its dependencies retain their own licenses.
 
 Official references: [run collection](https://developer.konghq.com/inso-cli/reference/run_collection/), [configuration](https://developer.konghq.com/inso-cli/configuration/), and [after-response testing](https://developer.konghq.com/insomnia/test/).
+
+To check owned-process cleanup when either startup thread fails, run:
+
+```powershell
+python -B .\test_startup_cleanup.py D:\tools\h0-http-windows-x64.exe D:\tools\inso.exe D:\tmp
+```
+
+This fault injection launches real owned server processes, forces each startup thread to fail in turn, and checks that the child is reaped, both child pipes are closed and any relay socket is closed. The supervisor creates and retains each real native process before releasing it to the replay worker. After launch, each injected case has an eight-second deadline; the supervisor reaps its owned process even if replay cleanup blocks. Late worker launch requests are cancelled without creating a child. It does not run the client collections.

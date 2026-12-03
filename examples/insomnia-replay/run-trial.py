@@ -37,11 +37,13 @@ www = ROOT / 'fixture-root'
 www.mkdir(exist_ok=True)
 (www / 'index.html').write_bytes(b'<h1>H0 Inso fixture</h1>')
 records = []
-native = subprocess.Popen([str(NATIVE), '0', '--root', str(www)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
 ready = queue.Queue()
-threading.Thread(target=lambda : ready.put(native.stdout.readline()), daemon=True).start()
+native = None
 proxy = None
+relay_started = False
 try:
+    native = subprocess.Popen([str(NATIVE), '0', '--root', str(www)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
+    threading.Thread(target=lambda : ready.put(native.stdout.readline()), daemon=True).start()
     native_port = int(ready.get(timeout=15).strip())
     if not 0 < native_port < 65536:
         raise RuntimeError('Replay verification failed: 0 < native_port < 65536')
@@ -80,6 +82,7 @@ try:
     proxy = ThreadingHTTPServer(('127.0.0.1', 0), Relay)
     proxy.daemon_threads = True
     threading.Thread(target=proxy.serve_forever, daemon=True).start()
+    relay_started = True
     address = 'http://127.0.0.1:' + str(proxy.server_port)
     cases = [('health', 'GET', '/api/health', None, 200, {'status': 'ok', 'engine': 'h0-http', 'version': '0.1.0'}), ('missing', 'GET', '/api/kv/h0-inso', None, 404, {'error': 'key not found'}), ('create', 'PUT', '/api/kv/h0-inso', 'hello-h0', 200, {'ok': True, 'bytes': 8}), ('read', 'GET', '/api/kv/h0-inso', None, 200, 'hello-h0'), ('update', 'POST', '/api/kv/h0-inso', 'updated', 200, {'ok': True, 'bytes': 7}), ('read update', 'GET', '/api/kv/h0-inso', None, 200, 'updated'), ('delete', 'DELETE', '/api/kv/h0-inso', None, 200, {'deleted': True}), ('read deleted', 'GET', '/api/kv/h0-inso', None, 404, {'error': 'key not found'}), ('static', 'GET', '/', None, 200, '<h1>H0 Inso fixture</h1>')]
 
@@ -166,10 +169,17 @@ try:
     (ROOT / 'verified.json').write_text(json.dumps({'direct_requests': 9, 'direct_assertions': 27, 'relayed_requests': 9, 'relayed_assertions': 27, 'relayed_application_pairs': 10, 'negative_expected_599_actual_200_exit': results['negative']['exit'], 'inso_version': '13.5.0', 'native_bytes': NATIVE.stat().st_size}, indent=2))
 finally:
     if proxy:
-        proxy.shutdown()
+        if relay_started:
+            proxy.shutdown()
         proxy.server_close()
-    native.terminate()
-    native.wait(timeout=10)
-    native.stdout.close()
-    native.stderr.close()
-    (ROOT / 'cleanup.json').write_text(json.dumps({'native_pid': native.pid, 'owned_fixture_reaped': native.poll() is not None, 'fixture_stopped_by_harness': True, 'exit_code': native.returncode}, indent=2))
+    if native is not None:
+        if native.poll() is None:
+            native.terminate()
+        try:
+            native.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            native.kill()
+            native.wait(timeout=10)
+        native.stdout.close()
+        native.stderr.close()
+        (ROOT / 'cleanup.json').write_text(json.dumps({'native_pid': native.pid, 'owned_fixture_reaped': native.poll() is not None, 'fixture_stopped_by_harness': True, 'exit_code': native.returncode}, indent=2))
