@@ -2,7 +2,7 @@
 
 This Windows x64 example runs the official Inso CLI 13.5.0 against the released h0-http 0.1.0 executable. It uses current after-response scripts with `inso run collection`, rather than legacy unit test suites.
 
-The nine-request scenario covers health, a missing key, create/read/update/delete, a deleted key and a static HTML file. It checks status codes, exact application bodies and a security header. A direct pass makes nine requests to the native server and passes 25 assertions. A separate diagnostic pass repeats the scenario through a Python relay and passes the same 25 assertions. Finally, an intentionally wrong expected status of 599 fails against the native health response of 200; Inso exits with code 1.
+The nine-request scenario covers health, a missing key, create/read/update/delete, a deleted key and a static HTML file. It checks status codes, exact application bodies and a security header. A direct pass makes nine requests to the native server and passes 27 assertions. A separate diagnostic pass repeats the scenario through a Python relay and passes the same 27 assertions. Finally, an intentionally wrong expected status of 599 fails against the native health response of 200; Inso exits with code 1.
 
 The replay needs Python 3.10 or later and the official Inso executable. The server itself is a 56,832-byte native executable. Inso and Python are separate client and test dependencies. No account, API key, model or Docker is required for this local replay.
 
@@ -28,7 +28,7 @@ Create `D:\tmp` first if necessary. Substitute paths on your own machine. A shor
 
 ## Inspect the evidence
 
-The run directory contains the generated Insomnia export collections, direct and relayed JSON reports, stdout and stderr, relay application records, `verified.json` and `cleanup.json`. The harness exits successfully only when both positive passes succeed, all 50 positive assertions pass, the wrong-status control fails and the relayed application records match the fixture. It then stops and reaps its own server process. Python optimization does not remove these checks.
+The run directory contains the generated Insomnia export collections, direct and relayed JSON reports, stdout and stderr, relay application records, `verified.json` and `cleanup.json`. The harness exits successfully only when both positive passes succeed, all 54 positive assertions pass, the wrong-status control fails and the relayed application records match the fixture. It then stops and reaps its own server process. Python optimization does not remove these checks.
 
 The relay records ten application request/response pairs, including the failed-expectation control. These are not raw packet captures: the relay normalizes Host, connection framing and hop-by-hop headers, and its header dictionary collapses duplicate header names. Direct compatibility is checked separately without that relay. The fixture only exercises local unencrypted HTTP; this result does not establish TLS, authentication, proxy compatibility, concurrency, performance or complete Insomnia conformance.
 

@@ -81,7 +81,7 @@ try:
     proxy.daemon_threads = True
     threading.Thread(target=proxy.serve_forever, daemon=True).start()
     address = 'http://127.0.0.1:' + str(proxy.server_port)
-    cases = [('health', 'GET', '/api/health', None, 200, {'status': 'ok', 'engine': 'h0-http', 'version': '0.1.0'}), ('missing', 'GET', '/api/kv/h0-inso', None, 404, None), ('create', 'PUT', '/api/kv/h0-inso', 'hello-h0', 200, {'ok': True, 'bytes': 8}), ('read', 'GET', '/api/kv/h0-inso', None, 200, 'hello-h0'), ('update', 'POST', '/api/kv/h0-inso', 'updated', 200, {'ok': True, 'bytes': 7}), ('read update', 'GET', '/api/kv/h0-inso', None, 200, 'updated'), ('delete', 'DELETE', '/api/kv/h0-inso', None, 200, {'deleted': True}), ('read deleted', 'GET', '/api/kv/h0-inso', None, 404, None), ('static', 'GET', '/', None, 200, '<h1>H0 Inso fixture</h1>')]
+    cases = [('health', 'GET', '/api/health', None, 200, {'status': 'ok', 'engine': 'h0-http', 'version': '0.1.0'}), ('missing', 'GET', '/api/kv/h0-inso', None, 404, {'error': 'key not found'}), ('create', 'PUT', '/api/kv/h0-inso', 'hello-h0', 200, {'ok': True, 'bytes': 8}), ('read', 'GET', '/api/kv/h0-inso', None, 200, 'hello-h0'), ('update', 'POST', '/api/kv/h0-inso', 'updated', 200, {'ok': True, 'bytes': 7}), ('read update', 'GET', '/api/kv/h0-inso', None, 200, 'updated'), ('delete', 'DELETE', '/api/kv/h0-inso', None, 200, {'deleted': True}), ('read deleted', 'GET', '/api/kv/h0-inso', None, 404, {'error': 'key not found'}), ('static', 'GET', '/', None, 200, '<h1>H0 Inso fixture</h1>')]
 
     def collection(negative=False, direct=False):
         target = 'http://127.0.0.1:' + str(native_port) if direct else address
@@ -119,10 +119,10 @@ try:
     positive = json.loads((ROOT / 'positive-results.json').read_text())
     direct = json.loads((ROOT / 'direct-positive-results.json').read_text())
     negative = json.loads((ROOT / 'negative-results.json').read_text())
-    if not positive['stats']['tests'] == {'total': 25, 'failed': 0}:
-        raise RuntimeError("Replay verification failed: positive['stats']['tests'] == {'total': 25, 'failed': 0}")
-    if not direct['stats']['tests'] == {'total': 25, 'failed': 0}:
-        raise RuntimeError("Replay verification failed: direct['stats']['tests'] == {'total': 25, 'failed': 0}")
+    if not positive['stats']['tests'] == {'total': 27, 'failed': 0}:
+        raise RuntimeError("Replay verification failed: positive['stats']['tests'] == {'total': 27, 'failed': 0}")
+    if not direct['stats']['tests'] == {'total': 27, 'failed': 0}:
+        raise RuntimeError("Replay verification failed: direct['stats']['tests'] == {'total': 27, 'failed': 0}")
     if not len(direct['executions']) == 9:
         raise RuntimeError("Replay verification failed: len(direct['executions']) == 9")
     if not all((t['status'] == 'passed' for e in direct['executions'] for t in e['tests'])):
@@ -152,9 +152,18 @@ try:
                 raise RuntimeError('Replay verification failed: (json.loads(response) if isinstance(expected, dict) else response) == expected')
         if not positive['executions'][index]['response']['code'] == status:
             raise RuntimeError("Replay verification failed: positive['executions'][index]['response']['code'] == status")
-    if not (records[-1]['path'] == '/api/health' and records[-1]['status'] == 200):
-        raise RuntimeError("Replay verification failed: records[-1]['path'] == '/api/health' and records[-1]['status'] == 200")
-    (ROOT / 'verified.json').write_text(json.dumps({'direct_requests': 9, 'direct_assertions': 25, 'relayed_requests': 9, 'relayed_assertions': 25, 'relayed_application_pairs': 10, 'negative_expected_599_actual_200_exit': results['negative']['exit'], 'inso_version': '13.5.0', 'native_bytes': NATIVE.stat().st_size}, indent=2))
+    negative_record = records[-1]
+    if not (negative_record['method'] == 'GET' and negative_record['path'] == '/api/health' and negative_record['status'] == 200):
+        raise RuntimeError('Replay verification failed: negative health method, path or status')
+    if base64.b64decode(negative_record['request_base64'], validate=True) != b'':
+        raise RuntimeError('Replay verification failed: negative health request body is not empty')
+    negative_headers = {k.lower(): v for (k, v) in negative_record['headers'].items()}
+    if not (negative_headers['x-content-type-options'] == 'nosniff' and negative_headers['x-frame-options'] == 'DENY'):
+        raise RuntimeError('Replay verification failed: negative health security headers')
+    negative_body = base64.b64decode(negative_record['response_base64'], validate=True)
+    if json.loads(negative_body) != cases[0][5]:
+        raise RuntimeError('Replay verification failed: negative health response JSON')
+    (ROOT / 'verified.json').write_text(json.dumps({'direct_requests': 9, 'direct_assertions': 27, 'relayed_requests': 9, 'relayed_assertions': 27, 'relayed_application_pairs': 10, 'negative_expected_599_actual_200_exit': results['negative']['exit'], 'inso_version': '13.5.0', 'native_bytes': NATIVE.stat().st_size}, indent=2))
 finally:
     if proxy:
         proxy.shutdown()
