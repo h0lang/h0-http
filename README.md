@@ -11,6 +11,17 @@
 
 > Prebuilt Linux x64 and Windows x64 binaries are attached to [GitHub Releases](https://github.com/h0lang/h0-http/releases/latest).
 
+## Install with Homebrew (Linux x86_64)
+
+```sh
+brew install h0lang/h0/h0-http
+brew test h0lang/h0/h0-http
+```
+
+The project-owned [Homebrew tap](https://github.com/h0lang/homebrew-h0) downloads the released v0.1.0 Linux x64 executable and verifies its pinned SHA256. Homebrew and its runtime are separate from the downloaded executable.
+
+The [published-tap installation check](https://github.com/h0lang/homebrew-h0/actions/runs/47411946562) installed and strictly audited the formula, then passed seven exact health, static-file and REST response checks in a pinned official Homebrew Linux amd64 container. `brew test` starts one temporary test server.
+
 ---
 
 ## Features
